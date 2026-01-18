@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MaxChat - Home</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#008069">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <style>
+        /* (Styles remain the same as your original file) */
+        :root { --primary: #008069; --light: #f0f2f5; --white: #ffffff; }
+        body { font-family: -apple-system, sans-serif; background: var(--light); margin: 0; padding: 0; overflow-x: hidden; }
+        .app-container { max-width: 600px; width: 100%; margin: 0 auto; background: #fff; min-height: 100vh; padding-bottom: 80px; }
+        header { background: var(--primary); padding: 12px 16px; color: white; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        .logo-area img { height: 32px; }
+        .profile-btn { width: 36px; height: 36px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.8); cursor: pointer; object-fit: cover; }
+        .search-container { padding: 12px; background: white; border-bottom: 1px solid #f0f0f0; }
+        .search-box { display: flex; gap: 8px; }
+        input { flex: 1; padding: 10px 15px; border-radius: 20px; border: 1px solid #e0e0e0; background: #f8f9fa; outline: none; }
+        .btn-search { padding: 10px 18px; background: var(--primary); color: white; border: none; border-radius: 20px; cursor: pointer; }
+        .user-list { list-style: none; padding: 0; margin: 0; }
+        .user-item { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid #f5f5f5; cursor: pointer; }
+        .avatar { width: 48px; height: 48px; border-radius: 50%; margin-right: 12px; object-fit: cover; background: #eee; }
+        .info { flex: 1; }
+        .name { font-weight: 600; color: #222; }
+        .username { font-size: 0.85rem; color: #777; }
+        .btn-req { background: var(--primary); color: white; position: fixed; bottom: 25px; right: 25px; padding: 14px 24px; border-radius: 50px; text-decoration: none; font-weight: bold; box-shadow: 0 4px 15px rgba(0,128,105, 0.4); display: flex; align-items: center; gap: 8px; }
+        .action-btn { padding: 6px 14px; border-radius: 18px; border: none; font-weight: 600; cursor: pointer; }
+        .btn-add { background: #e6fcf5; color: var(--primary); }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <div class="logo-area">
+                <img src="https://i.postimg.cc/wjSGxVG2/logo-short-removebg.png" alt="MaxChat">
+            </div>
+            <img id="myProfilePic" src="https://i.postimg.cc/br7WQM9z/man-avatar.png" class="profile-btn" onclick="window.location.href='profile.html'">
+        </header>
+
+        <div class="search-container">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search users...">
+                <button class="btn-search" onclick="searchUsers()">Search</button>
+            </div>
+            <div id="searchResults"></div>
+        </div>
+
+        <div style="padding: 15px 16px 8px; color: var(--primary); font-weight: 700; font-size: 0.85rem;">MY FRIENDS</div>
+        <ul class="user-list" id="friendList">
+            <li style="padding:20px; text-align:center; color:#888;">Loading friends...</li>
+        </ul>
+    </div>
+
+    <a href="request.html" class="btn-req">
+        <span>Requests</span> 🔔
+    </a>
+
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbxHFY54vZ8o0WO7J9SD0d9vL6MOQKe35Wd-r0UCC5qYF_4VAKYcMgDxtTKWJfbwpDZGKQ/exec"; 
+        
+        // SECURITY CHECK: Use LocalStorage for persistence
+        const myUser = localStorage.getItem("maxchat_user");
+
+        // If no user found in local storage, go back to login
+        if(!myUser) window.location.href = "login.html";
+
+        // Set My Profile Pic
+        const myPic = localStorage.getItem("maxchat_pic");
+        if(myPic && myPic !== "undefined") document.getElementById('myProfilePic').src = myPic;
+
+        function loadFriends() {
+            fetch(API_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "getFriends", currentUser: myUser })
+            })
+            .then(res => res.json())
+            .then(data => {
+                const list = document.getElementById('friendList');
+                list.innerHTML = "";
+                
+                if(!data.friends || data.friends.length === 0) {
+                    list.innerHTML = "<li style='padding:20px; text-align:center; color:#888;'>No friends yet. Search above!</li>";
+                    return;
+                }
+                
+                data.friends.forEach(f => {
+                    let li = document.createElement('li');
+                    li.className = 'user-item';
+                    li.onclick = () => window.location.href = `chat.html?friend=${f.username}&name=${f.name}`;
+                    const avatarSrc = f.pic && f.pic !== "undefined" ? f.pic : 'https://i.postimg.cc/br7WQM9z/man-avatar.png';
+                    
+                    li.innerHTML = `
+                        <img src="${avatarSrc}" class="avatar" loading="lazy">
+                        <div class="info">
+                            <div class="name">${f.name}</div>
+                            <div class="username">@${f.username}</div>
+                        </div>
+                    `;
+                    list.appendChild(li);
+                });
+            });
+        }
+
+        function searchUsers() {
+            const query = document.getElementById('searchInput').value.trim();
+            const resDiv = document.getElementById('searchResults');
+            if(!query) return;
+
+            resDiv.innerHTML = "<div style='padding:10px; color:#888;'>Searching...</div>";
+            
+            fetch(API_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "searchUsers", query: query, currentUser: myUser })
+            })
+            .then(res => res.json())
+            .then(data => {
+                resDiv.innerHTML = "";
+                if(!data.results || data.results.length === 0) {
+                    resDiv.innerHTML = "<div style='padding:10px;'>No users found.</div>";
+                    return;
+                }
+                data.results.forEach(u => {
+                    let div = document.createElement('div');
+                    div.className = 'user-item';
+                    const avatarSrc = u.pic && u.pic !== "undefined" ? u.pic : 'https://i.postimg.cc/br7WQM9z/man-avatar.png';
+                    div.innerHTML = `
+                        <img src="${avatarSrc}" class="avatar" style="width:40px;height:40px;">
+                        <div class="info">
+                            <div class="name">${u.name}</div>
+                            <div class="username">@${u.username}</div>
+                        </div>
+                        <button class="action-btn btn-add" onclick="event.stopPropagation(); sendReq('${u.username}')">Add +</button>
+                    `;
+                    resDiv.appendChild(div);
+                });
+            });
+        }
+
+        function sendReq(toUser) {
+            alert("Sending request...");
+            fetch(API_URL, {
+                method: "POST",
+                body: JSON.stringify({ action: "sendRequest", from: myUser, to: toUser })
+            })
+            .then(res => res.json())
+            .then(data => alert(data.message));
+        }
+
+        loadFriends();
+    </script>
+</body>
+</html>
